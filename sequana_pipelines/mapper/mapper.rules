@@ -111,12 +111,13 @@ elif config['general']['mapper'] == 'bwa_split':
         input: manager.getrawdata()
         output: directory("{sample}/split/")
         params:
-            nreads=config['bwa_split']['nreads']
+            nreads=config['bwa_split']['nreads'],
+            reads=lambda wildcards, input: f"-1 {input[0]} -2 {input[1]}" if manager.paired else input[0]
         container:
             config['apptainers']['seqkit']
         shell:
             """
-            seqkit split2 --by-size {params.nreads} -O {wildcards.sample}/split -1 {input[0]} -2 {input[1]}
+            seqkit split2 --by-size {params.nreads} -O {wildcards.sample}/split {params.reads}
             """
 
     def _seqkit_stem(filename):

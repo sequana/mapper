@@ -1,9 +1,11 @@
 import glob
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 
+import pytest
 from click.testing import CliRunner
 
 from sequana_pipelines.mapper.main import main
@@ -119,6 +121,25 @@ def test_full():
         fastqc_done = glob.glob(wk + "/*/fastqc/fastqc.done")
         assert len(fastqc_done) > 0
         assert len(glob.glob(wk + "/*/fastqc/*_fastqc.zip")) > 0
+
+
+@pytest.mark.parametrize("pattern", ["*.fastq.gz", "*_R1_.fastq.gz"], ids=["paired", "single"])
+def test_full_bwa_split(tmp_path, pattern):
+
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    for filename in glob.glob(f"{sharedir}/{pattern}"):
+        shutil.copy(filename, inputs)
+    wk = str(tmp_path / "analysis")
+
+    cmd = f"sequana_mapper --input-directory {inputs} --working-directory {wk} --force"
+    cmd += f" --aligner-choice bwa_split --reference-file {sharedir}/measles.fa"
+    subprocess.call(cmd.split())
+
+    subprocess.call("bash mapper.sh".split(), cwd=wk)
+
+    assert os.path.exists(wk + "/multiqc/multiqc_report.html")
+    assert len(glob.glob(wk + "/*/*.sorted.bam")) == 2
 
 
 def test_version():
